@@ -306,7 +306,7 @@
 <!-- Task input -->
 <div class="task-row">
   <input id="taskInput" type="text" placeholder="What are you working on?" maxlength="60" />
-  <button class="btn-add" id="addBtn" title="Add task">+</button>
+  <button class="btn-add" id="addBtn" title="Add task" aria-label="Add task">+</button>
 </div>
 
 <!-- Timer card -->
@@ -541,12 +541,12 @@
         (task.id === selectedId ? ' selected' : '') +
         (task.completed ? ' completed' : '');
       item.innerHTML = `
-        <button class="check-btn" title="Mark done">✓</button>
+        <button class="check-btn" title="Mark done" aria-label="Mark ${escHtml(task.name)} as done">✓</button>
         <span class="task-name">${escHtml(task.name)}</span>
         <div class="task-pomos">
           ${Array.from({length: task.pomos}, () => '<div class="pomo-dot"></div>').join('')}
         </div>
-        <button class="del-btn" title="Remove">✕</button>
+        <button class="del-btn" title="Remove" aria-label="Remove ${escHtml(task.name)}">✕</button>
       `;
       item.addEventListener('click', e => {
         if (e.target.classList.contains('check-btn')) toggleComplete(task.id);
