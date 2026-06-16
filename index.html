@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Focus Timer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --border: #2a2a38;
+      --accent: #7c6fea;
+      --accent-dim: #4a3fb5;
+      --green: #4ade80;
+      --red: #f87171;
+      --text: #e2e2f0;
+      --muted: #6b6b8a;
+      --radius: 14px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+      gap: 32px;
+    }
+
+    h1 {
+      font-size: 1.1rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Task input */
+    .task-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .task-row input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 1rem;
+      padding: 12px 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .task-row input:focus { border-color: var(--accent); }
+    .task-row input::placeholder { color: var(--muted); }
+
+    .btn-add {
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      color: #fff;
+      cursor: pointer;
+      font-size: 1.3rem;
+      padding: 0 18px;
+      transition: background 0.2s;
+    }
+    .btn-add:hover { background: var(--accent-dim); }
+
+    /* Timer ring */
+    .timer-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 36px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .current-task {
+      font-size: 0.9rem;
+      color: var(--muted);
+      text-align: center;
+      min-height: 1.2em;
+      max-width: 260px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .current-task span { color: var(--text); font-weight: 600; }
+
+    .ring-wrap { position: relative; width: 180px; height: 180px; }
+
+    svg.ring {
+      transform: rotate(-90deg);
+      width: 180px; height: 180px;
+    }
+
+    .ring-bg { fill: none; stroke: var(--border); stroke-width: 8; }
+    .ring-progress {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.4s;
+    }
+
+    .ring-time {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .ring-time .digits {
+      font-size: 2.6rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ring-time .mode-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Controls */
+    .controls { display: flex; gap: 12px; }
+
+    .btn {
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      padding: 10px 24px;
+      text-transform: uppercase;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { opacity: 0.85; }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--text); }
+
+    /* Mode tabs */
+    .mode-tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 4px;
+    }
+
+    .tab {
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 7px 16px;
+      text-transform: uppercase;
+      background: transparent;
+      color: var(--muted);
+      transition: background 0.2s, color 0.2s;
+    }
+    .tab.active { background: var(--accent); color: #fff; }
+
+    /* Sessions */
+    .sessions-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: background 0.3s;
+    }
+    .dot.done { background: var(--green); }
+    .dot.active { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+    .sessions-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+
+    /* Task list */
+    .task-list {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .task-list-header {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .task-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .task-item:hover { border-color: var(--accent); }
+    .task-item.selected { border-color: var(--accent); background: #1e1d30; }
+    .task-item.completed { opacity: 0.5; }
+    .task-item.completed .task-name { text-decoration: line-through; }
+
+    .task-pomos {
+      margin-left: auto;
+      display: flex;
+      gap: 4px;
+    }
+
+    .pomo-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .task-name { font-size: 0.95rem; flex: 1; }
+
+    .check-btn {
+      background: none;
+      border: 1.5px solid var(--border);
+      border-radius: 50%;
+      cursor: pointer;
+      width: 22px; height: 22px;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: transparent;
+      transition: border-color 0.2s, background 0.2s, color 0.2s;
+      font-size: 0.75rem;
+    }
+    .task-item.completed .check-btn {
+      background: var(--green);
+      border-color: var(--green);
+      color: #000;
+    }
+
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .del-btn:hover { color: var(--red); }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Daily Focus Timer</h1>
+
+<!-- Task input -->
+<div class="task-row">
+  <input id="taskInput" type="text" placeholder="What are you working on?" maxlength="60" />
+  <button class="btn-add" id="addBtn" title="Add task">+</button>
+</div>
+
+<!-- Timer card -->
+<div class="timer-card">
+  <div class="current-task" id="currentTaskLabel">No task selected</div>
+
+  <!-- Mode tabs -->
+  <div class="mode-tabs">
+    <button class="tab active" data-mode="focus">Focus</button>
+    <button class="tab" data-mode="short">Short break</button>
+    <button class="tab" data-mode="long">Long break</button>
+  </div>
+
+  <!-- Ring -->
+  <div class="ring-wrap">
+    <svg class="ring" viewBox="0 0 180 180">
+      <circle class="ring-bg" cx="90" cy="90" r="80" />
+      <circle class="ring-progress" id="ringProgress" cx="90" cy="90" r="80"
+        stroke-dasharray="502.65"
+        stroke-dashoffset="0" />
+    </svg>
+    <div class="ring-time">
+      <div class="digits" id="digits">25:00</div>
+      <div class="mode-label" id="modeLabel">Focus</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-primary" id="startBtn">Start</button>
+    <button class="btn btn-ghost" id="resetBtn">Reset</button>
+  </div>
+
+  <!-- Session dots -->
+  <div class="sessions-row" id="sessionDots"></div>
+</div>
+
+<!-- Task list -->
+<div class="task-list" id="taskList">
+  <div class="task-list-header">Tasks</div>
+  <div class="empty-state" id="emptyState">Add a task above to get started</div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  const MODES = {
+    focus:  { label: 'Focus',       minutes: 25, color: '#7c6fea' },
+    short:  { label: 'Short Break', minutes: 5,  color: '#4ade80' },
+    long:   { label: 'Long Break',  minutes: 15, color: '#60a5fa' },
+  };
+
+  let mode        = 'focus';
+  let running     = false;
+  let remaining   = MODES.focus.minutes * 60;
+  let total       = MODES.focus.minutes * 60;
+  let interval    = null;
+  let tasks       = [];
+  let selectedId  = null;
+  let sessionsDone = 0;
+
+  // ── DOM refs ───────────────────────────────────────────────────────────────
+  const digits       = document.getElementById('digits');
+  const modeLabel    = document.getElementById('modeLabel');
+  const ring         = document.getElementById('ringProgress');
+  const startBtn     = document.getElementById('startBtn');
+  const resetBtn     = document.getElementById('resetBtn');
+  const taskInput    = document.getElementById('taskInput');
+  const addBtn       = document.getElementById('addBtn');
+  const taskListEl   = document.getElementById('taskList');
+  const emptyState   = document.getElementById('emptyState');
+  const sessionDots  = document.getElementById('sessionDots');
+  const currentLabel = document.getElementById('currentTaskLabel');
+
+  const CIRCUMFERENCE = 2 * Math.PI * 80; // 502.65
+
+  // ── Timer logic ────────────────────────────────────────────────────────────
+  function setMode(m) {
+    if (running) stop();
+    mode = m;
+    total = MODES[m].minutes * 60;
+    remaining = total;
+    document.querySelectorAll('.tab').forEach(t =>
+      t.classList.toggle('active', t.dataset.mode === m));
+    ring.style.stroke = MODES[m].color;
+    modeLabel.textContent = MODES[m].label;
+    render();
+  }
+
+  function render() {
+    const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+    const s = String(remaining % 60).padStart(2, '0');
+    digits.textContent = `${m}:${s}`;
+    const frac = remaining / total;
+    ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - frac);
+  }
+
+  function start() {
+    running = true;
+    startBtn.textContent = 'Pause';
+    interval = setInterval(tick, 1000);
+  }
+
+  function pause() {
+    running = false;
+    startBtn.textContent = 'Resume';
+    clearInterval(interval);
+  }
+
+  function stop() {
+    running = false;
+    startBtn.textContent = 'Start';
+    clearInterval(interval);
+  }
+
+  function reset() {
+    stop();
+    remaining = total;
+    render();
+  }
+
+  function tick() {
+    if (remaining <= 0) {
+      clearInterval(interval);
+      running = false;
+      startBtn.textContent = 'Start';
+      onComplete();
+      return;
+    }
+    remaining--;
+    render();
+  }
+
+  function onComplete() {
+    beep();
+    if (mode === 'focus') {
+      sessionsDone++;
+      renderSessionDots();
+      // Credit pomo to selected task
+      if (selectedId !== null) {
+        const t = tasks.find(t => t.id === selectedId);
+        if (t) { t.pomos++; renderTasks(); }
+      }
+      // Suggest break
+      const nextMode = sessionsDone % 4 === 0 ? 'long' : 'short';
+      setTimeout(() => setMode(nextMode), 300);
+    } else {
+      setTimeout(() => setMode('focus'), 300);
+    }
+  }
+
+  // Simple beep via Web Audio API
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.15, 0.3].forEach(offset => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 660;
+        gain.gain.setValueAtTime(0.3, ctx.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.18);
+        osc.start(ctx.currentTime + offset);
+        osc.stop(ctx.currentTime + offset + 0.2);
+      });
+    } catch (_) {}
+  }
+
+  // ── Session dots ───────────────────────────────────────────────────────────
+  function renderSessionDots() {
+    const max = 8;
+    sessionDots.innerHTML = '';
+    for (let i = 0; i < max; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < sessionsDone ? ' done' : (i === sessionsDone && running && mode === 'focus' ? ' active' : ''));
+      sessionDots.appendChild(d);
+    }
+    const lbl = document.createElement('span');
+    lbl.className = 'sessions-label';
+    lbl.textContent = `${sessionsDone} session${sessionsDone !== 1 ? 's' : ''}`;
+    sessionDots.appendChild(lbl);
+  }
+
+  // ── Task logic ─────────────────────────────────────────────────────────────
+  function addTask(name) {
+    name = name.trim();
+    if (!name) return;
+    tasks.push({ id: Date.now(), name, completed: false, pomos: 0 });
+    renderTasks();
+    taskInput.value = '';
+  }
+
+  function selectTask(id) {
+    selectedId = selectedId === id ? null : id;
+    renderTasks();
+    updateCurrentLabel();
+  }
+
+  function toggleComplete(id) {
+    const t = tasks.find(t => t.id === id);
+    if (t) {
+      t.completed = !t.completed;
+      if (t.completed && selectedId === id) {
+        selectedId = null;
+        updateCurrentLabel();
+      }
+      renderTasks();
+    }
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    if (selectedId === id) { selectedId = null; updateCurrentLabel(); }
+    renderTasks();
+  }
+
+  function updateCurrentLabel() {
+    const t = tasks.find(t => t.id === selectedId);
+    currentLabel.innerHTML = t
+      ? `Working on: <span>${t.name}</span>`
+      : 'No task selected';
+  }
+
+  function renderTasks() {
+    // Remove old task items (keep header + empty state)
+    taskListEl.querySelectorAll('.task-item').forEach(el => el.remove());
+    emptyState.style.display = tasks.length ? 'none' : 'block';
+
+    tasks.forEach(task => {
+      const item = document.createElement('div');
+      item.className = 'task-item' +
+        (task.id === selectedId ? ' selected' : '') +
+        (task.completed ? ' completed' : '');
+      item.innerHTML = `
+        <button class="check-btn" title="Mark done">✓</button>
+        <span class="task-name">${escHtml(task.name)}</span>
+        <div class="task-pomos">
+          ${Array.from({length: task.pomos}, () => '<div class="pomo-dot"></div>').join('')}
+        </div>
+        <button class="del-btn" title="Remove">✕</button>
+      `;
+      item.addEventListener('click', e => {
+        if (e.target.classList.contains('check-btn')) toggleComplete(task.id);
+        else if (e.target.classList.contains('del-btn')) deleteTask(task.id);
+        else if (!task.completed) selectTask(task.id);
+      });
+      taskListEl.appendChild(item);
+    });
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── Event listeners ────────────────────────────────────────────────────────
+  startBtn.addEventListener('click', () => running ? pause() : start());
+  resetBtn.addEventListener('click', reset);
+  addBtn.addEventListener('click', () => addTask(taskInput.value));
+  taskInput.addEventListener('keydown', e => { if (e.key === 'Enter') addTask(taskInput.value); });
+  document.querySelectorAll('.tab').forEach(tab =>
+    tab.addEventListener('click', () => setMode(tab.dataset.mode)));
+
+  // ── Init ───────────────────────────────────────────────────────────────────
+  ring.style.stroke = MODES.focus.color;
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  render();
+  renderSessionDots();
+  renderTasks();
+</script>
+</body>
+</html>
